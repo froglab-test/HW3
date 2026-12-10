@@ -32,7 +32,6 @@ LABEL_MAP = {
 
 
 def get_hf_token():
-    """Retrieve HF_TOKEN from Streamlit secrets or environment variables without hardcoding."""
     try:
         token = st.secrets.get("HF_TOKEN")
         if token:
@@ -43,14 +42,12 @@ def get_hf_token():
 
 
 def normalise_pred_label(raw_label):
-    """Map model output labels (e.g., LABEL_0 / LABEL_1 / legit / payload) to legit or payload."""
     key = str(raw_label).strip().lower()
     return LABEL_MAP.get(key, key)
 
 
 @st.cache_resource(show_spinner="Loading fine-tuned Hugging Face classifier...")
 def load_finetuned_pipeline(model_id):
-    """Load the fine-tuned text-classification pipeline on CPU."""
     token = get_hf_token()
     return pipeline(
         "text-classification",
@@ -63,7 +60,6 @@ def load_finetuned_pipeline(model_id):
 
 @st.cache_resource(show_spinner="Loading baseline zero-shot comparison pipeline...")
 def load_baseline_pipeline(model_id):
-    """Load a second Hugging Face pipeline for baseline comparison."""
     token = get_hf_token()
     return pipeline(
         "zero-shot-classification",
@@ -75,14 +71,12 @@ def load_baseline_pipeline(model_id):
 
 @st.cache_data(show_spinner="Loading shuffled dataset from Hugging Face Hub...")
 def load_shuffled_dataset():
-    """Load and deterministically shuffle the cleaned dataset (seed=42) once."""
     ds = load_dataset(DATASET_ID, split="train")
     ds = ds.filter(lambda r: r["Sentence"] is not None and str(r["Sentence"]).strip() != "")
     return ds.shuffle(seed=SPLIT_SEED)
 
 
 def get_validation_slice(start_idx, end_idx):
-    """Extract a custom row range [start_idx, end_idx) from the shuffled dataset."""
     ds = load_shuffled_dataset()
     total = len(ds)
     safe_start = max(0, min(int(start_idx), total - 1))
@@ -101,7 +95,6 @@ def get_validation_slice(start_idx, end_idx):
 
 
 def predict_texts_with_progress(texts, clf, batch_size=32, show_progress=True):
-    """Classify HTTP request lines using max_length=256 with an optional live Streamlit progress bar."""
     total = len(texts)
     if not show_progress or total <= batch_size:
         outputs = clf(texts, truncation=True, max_length=MAX_LENGTH, batch_size=batch_size)
