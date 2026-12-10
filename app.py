@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-ISOM5160 Homework 3 — Web-Attack Payload Triage Web App (Streamlit Cloud)
-Course: ISOM5160-L3 Python Programming for Business Applications, Fall 2026
+ISOM5160 Homework 3 — Web-Attack Detection: Fine-Tune, Deploy and Benchmark
 Student ID: 20104101
 """
 
@@ -137,46 +136,39 @@ def predict_texts_with_progress(texts, clf, batch_size=32, show_progress=True):
 
 
 def main():
-    """Render the Streamlit web-attack payload triage application."""
     st.set_page_config(
-        page_title="ISOM5160 HW3 — Web-Attack Payload Triage",
+        page_title="ISOM5160 Homework 3 — Web-Attack Detection: Fine-Tune, Deploy and Benchmark",
         page_icon="🛡️",
         layout="wide",
     )
 
-    st.title("🛡️ Web-Attack Payload Triage Assistant")
-    st.caption(
-        "ISOM5160 Homework 3 | Fine-Tuned `distilbert/distilbert-base-uncased` "
-        "(12,000 train / 3,000 val, max_length=256, 99.03% val accuracy) | "
-        "Decision-support only — human SOC review required."
+    st.title("Web-Attack Detection: Fine-Tune, Deploy and Benchmark  \n"
+             "ISOM5160 Homework 3\n\n"
+             "Student ID - 20104101"
     )
 
     with st.sidebar:
-        st.header("📊 Training Summary")
-        st.metric("Held-Out Val Accuracy", "99.03%", delta="Val Loss: 0.0277")
+        st.header("Summary of Fine-Tuned Model")
+        st.metric("Best Val Accuracy", "99.03%", delta="Val Loss: 0.0277")
         st.markdown("---")
         st.markdown(
-            f"**Base Model**  "
-            f"`distilbert/distilbert-base-uncased`"
-            f"**Hub Repository**  "
-            f"`{MODEL_ID}`"
-            f"**Dataset & Split**  "
-            f"- Source: `{DATASET_ID}`"
-            f"- Train Slice: `12,000` rows (`0`–`11,999`)"
-            f"- Val Slice: `3,000` rows (`12,000`–`14,999`)"
-            f"- Shuffle Seed: `{SPLIT_SEED}`"
-            f"**Hyperparameters**  "
-            f"- Learning Rate: `3e-5`"
-            f"- Batch Size: `16`"
-            f"- Max Sequence Length: `{MAX_LENGTH}`"
+            f"**Base Model** \n\n "
+            f"`distilbert/distilbert-base-uncased`\n\n "
+            f"**Hub Repository**  \n \n"
+            f"`{MODEL_ID}`\n\n "
+            f"**Dataset & Split** \n "
+            f"- Source: `{DATASET_ID}`\n\n"
+            f"- Train Slice: `12,000` rows (`0`–`11,999`)\n"
+            f"- Shuffle Seed: `{SPLIT_SEED}`\n"
+            f"**Hyperparameters**  \n"
+            f"- Learning Rate: `3e-5`\n"
+            f"- Max Sequence Length: `{MAX_LENGTH}`\n "
             f"- Best Checkpoint: `Epoch 2` (of 3)"
         )
-        st.markdown("---")
-        st.caption("⚠️ Decision-support triage only. Always confirm flagged traffic with SOC rules.")
 
     tab1, tab2 = st.tabs([
-        "Single & Multi-Line Request Triage",
-        "Held-Out Validation Benchmark",
+        "Single & Multi-Line Request Predictions",
+        "Batch Validation Benchmark",
     ])
 
     with tab1:
@@ -186,11 +178,6 @@ def main():
             value="",
             height=200,
             placeholder="Enter a single request or multiple requests (one per line, up to 10,000 rows)...",
-        )
-
-        compare_baseline = st.checkbox(
-            "Compare against unfinetuned baseline pipeline (single-line mode only)",
-            value=False,
         )
 
         if st.button("Classify Request(s)", type="primary"):
@@ -219,20 +206,6 @@ def main():
                         with col2:
                             st.metric("Model Confidence", f"{score:.2%}")
 
-                        if compare_baseline:
-                            zs = load_baseline_pipeline(BASELINE_MODEL_ID)
-                            zs_out = zs(
-                                lines[0],
-                                candidate_labels=["legitimate web request", "web attack payload"],
-                                truncation=True,
-                                max_length=MAX_LENGTH,
-                            )
-                            top_zs_label = zs_out["labels"][0]
-                            top_zs_score = float(zs_out["scores"][0])
-                            st.info(
-                                f"Unfinetuned Baseline (`{BASELINE_MODEL_ID}`): "
-                                f"**{top_zs_label}** (confidence={top_zs_score:.2%})"
-                            )
                     else:
                         results = predict_texts_with_progress(
                             lines, clf, batch_size=32, show_progress=True
@@ -247,7 +220,7 @@ def main():
                                 "Row #": idx,
                                 "Request / Payload": text,
                                 "Prediction": label,
-                                "Confidence": round(score, 4),
+                                "Confidence": f"{round(score, 4):.2%}",
                             })
 
                         legit_count = len(lines) - payload_count
@@ -261,20 +234,16 @@ def main():
 
                         csv_bytes = df_results.to_csv(index=False).encode("utf-8")
                         st.download_button(
-                            label="Download Triage Results (CSV)",
+                            label="Download Prediction Results (CSV)",
                             data=csv_bytes,
-                            file_name="web_attack_triage_results.csv",
+                            file_name="web_attack_prediction_results.csv",
                             mime="text/csv",
                         )
                 except Exception as exc:
                     st.error(f"Inference error: {exc}")
 
     with tab2:
-        st.subheader("Custom Held-Out Validation Benchmark")
-        st.info(
-            f"Note: Indices `0` to `11,999` (after `.shuffle(seed={SPLIT_SEED})`) were used for training. "
-            f"Select any row range from `12,000` onward for a strictly disjoint held-out evaluation."
-        )
+        st.subheader("Batch Validation Benchmark")
 
         c1, c2 = st.columns(2)
         with c1:
@@ -305,8 +274,8 @@ def main():
         else:
             if start_row < 12000:
                 st.warning(
-                    "⚠️ Range overlaps with training rows (`0`–`11,999`). "
-                    "Use `start >= 12000` for an unbiased held-out score."
+                    "Range overlaps with training rows (`0`–`11,999`). "
+                    "Use `start >= 12000` for validations."
                 )
 
             if st.button(f"Run Validation Benchmark ({selected_count:,} rows)"):
